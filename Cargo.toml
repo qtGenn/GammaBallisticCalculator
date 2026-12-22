@@ -1,0 +1,21 @@
+[workspace]
+resolver = "2"
+members = ["crates/gamma-data", "crates/gamma-ballistics", "crates/gbc-web"]
+
+[workspace.package]
+edition = "2021"
+license = "MIT"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+
+[profile.wasm-release]
+inherits = "release"
+opt-level = "z"
+panic = "abort"

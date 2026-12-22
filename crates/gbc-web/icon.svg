@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<clipPath id="t"><rect width="64" height="64" rx="14"/></clipPath>
+<clipPath id="x"><circle cx="30.89" cy="35.50" r="6.5"/></clipPath><clipPath id="y"><circle cx="30.89" cy="35.50" r="7.5"/></clipPath>
+<mask id="m" maskUnits="userSpaceOnUse" x="-10" y="-10" width="84" height="84">
+<g fill="none">
+<circle cx="21" cy="37" r="10" stroke="#fff" stroke-width="5.4"/><path d="M28.07 29.93 37.56 20.44" stroke="#fff" stroke-width="5.4"/>
+<circle cx="34" cy="45" r="10" stroke="#000" stroke-width="8.2"/><circle cx="34" cy="45" r="10" stroke="#fff" stroke-width="5.4"/><path d="M41.07 37.93 50.56 28.44" stroke="#fff" stroke-width="5.4"/>
+<g clip-path="url(#x)"><circle cx="21" cy="37" r="10" stroke="#000" stroke-width="8.2"/></g><g clip-path="url(#y)"><circle cx="21" cy="37" r="10" stroke="#fff" stroke-width="5.4"/></g>
+</g>
+<path d="M42.31 15.69H30.81L42.31 27.19Z" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/>
+<path d="M55.31 23.69H43.81L55.31 35.19Z" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/>
+</mask>
+</defs>
+<g clip-path="url(#t)">
+<rect width="64" height="64" fill="#14181c"/>
+<g transform="translate(54 55) rotate(-45)"><polygon fill="#98e8c1" points="-60.00,-5.00 0.00,-5.00 3.20,-8.20 60.00,-8.20 60.00,-5.67 3.20,-5.67 0.00,-2.47 -60.00,-2.47"/><polygon fill="#ffffff" points="-60.00,-2.50 0.00,-2.50 3.20,-5.70 60.00,-5.70 60.00,-3.17 3.20,-3.17 0.00,0.03 -60.00,0.03"/><polygon fill="#7bade2" points="-60.00,0.00 0.00,0.00 3.20,-3.20 60.00,-3.20 60.00,-0.67 3.20,-0.67 0.00,2.53 -60.00,2.53"/><polygon fill="#5049cc" points="-60.00,2.50 0.00,2.50 3.20,-0.70 60.00,-0.70 60.00,1.83 3.20,1.83 0.00,5.03 -60.00,5.03"/></g>
+<g transform="translate(0 -4.40)"><g mask="url(#m)"><rect x="0" y="15.09" width="64" height="8.57" fill="#078d70"/><rect x="0" y="23.61" width="64" height="8.57" fill="#26ceaa"/><rect x="0" y="32.14" width="64" height="8.57" fill="#98e8c1"/><rect x="0" y="40.66" width="64" height="8.57" fill="#ffffff"/><rect x="0" y="49.18" width="64" height="8.57" fill="#7bade2"/></g></g>
+</g>
+</svg>

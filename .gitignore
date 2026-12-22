@@ -1,0 +1,10 @@
+/target/
+/crates/*/dist/
+*.local.toml
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+desktop.ini

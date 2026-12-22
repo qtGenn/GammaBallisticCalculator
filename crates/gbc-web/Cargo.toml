@@ -1,0 +1,15 @@
+[package]
+name = "gbc-web"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+gamma-data = { path = "../gamma-data" }
+gamma-ballistics = { path = "../gamma-ballistics" }
+serde_json.workspace = true
+leptos = { version = "0.8", features = ["csr"] }
+console_error_panic_hook = "0.1"
+wasm-bindgen = "0.2"
+web-sys = { version = "0.3", features = ["Window", "Location", "History", "Element", "DomRect", "EventTarget", "HtmlDetailsElement", "HtmlInputElement"] }
