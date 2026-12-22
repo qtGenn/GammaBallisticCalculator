@@ -72,20 +72,29 @@ impl Gun {
     }
 
     pub fn title(&self, s: &Snapshot) -> String {
-        format!(
-            "{} · {}",
-            browse::weapon_label(s, &self.weapon),
+        let weapon = if self.weapon.is_empty() {
+            "No weapon".to_string()
+        } else {
+            browse::weapon_label(s, &self.weapon)
+        };
+        let ammo = if self.ammo.is_empty() {
+            "no ammo".to_string()
+        } else {
             browse::ammo_label(s, &self.ammo)
-        )
+        };
+        format!("{weapon} · {ammo}")
+    }
+
+    pub fn complete(&self) -> bool {
+        !self.weapon.is_empty() && !self.ammo.is_empty()
     }
 
     pub fn fix(&mut self, s: &Snapshot) {
         if !s.weapons.contains_key(&self.weapon) {
-            self.weapon = default_weapon(s);
+            self.weapon.clear();
         }
-        let ammo = browse::usable_ammo(s, &self.weapon);
-        if !ammo.contains(&self.ammo) {
-            self.ammo = ammo.first().cloned().unwrap_or_default();
+        if !self.ammo.is_empty() && !browse::usable_ammo(s, &self.weapon).contains(&self.ammo) {
+            self.ammo.clear();
         }
         if let Some(sil) = &self.silencer {
             if !browse::silencer_options(s, &self.weapon).contains(sil) {
@@ -123,23 +132,8 @@ fn clamp(v: f64, lo: f64, hi: f64) -> f64 {
     }
 }
 
-fn default_weapon(s: &Snapshot) -> String {
-    if s.weapons.contains_key("wpn_ak74") {
-        "wpn_ak74".into()
-    } else {
-        browse::weapon_list(s)
-            .first()
-            .map(|w| w.0.clone())
-            .unwrap_or_default()
-    }
-}
-
 impl Setup {
     pub fn new(s: &Snapshot) -> Setup {
-        let sunrise = CURATED_ARMOR
-            .iter()
-            .find(|a| a.profile == "stalker_sunrise")
-            .unwrap_or(&CURATED_ARMOR[0]);
         let monster = CURATED_MUTANTS
             .iter()
             .find(|m| m.label == "Bloodsucker")
@@ -148,16 +142,16 @@ impl Setup {
         let c = Conditions::default();
         let mut setup = Setup {
             gun: Gun {
-                weapon: default_weapon(s),
+                weapon: String::new(),
                 ammo: String::new(),
                 barrel: 1.0,
                 silencer: None,
                 silencer_condition: 1.0,
             },
-            distance: 50.0,
+            distance: 15.0,
             mutant: false,
-            profile: sunrise.profile.into(),
-            faction: sunrise.faction,
+            profile: String::new(),
+            faction: Faction::Other,
             monster: monster.into(),
             difficulty: c.difficulty,
             advanced: false,
@@ -174,8 +168,8 @@ impl Setup {
         self.gun.fix(s);
         self.distance = clamp(self.distance, 0.0, gamma_ballistics::catalog::MAX_DISTANCE);
         if !s.armor_profiles.contains_key(&self.profile) {
-            self.profile = CURATED_ARMOR[0].profile.into();
-            self.faction = CURATED_ARMOR[0].faction;
+            self.profile.clear();
+            self.faction = Faction::Other;
         }
         if !s.monsters.contains_key(&self.monster) {
             self.monster = CURATED_MUTANTS
@@ -199,9 +193,10 @@ impl Setup {
                     }
                 }
             }
-            if !CURATED_ARMOR
-                .iter()
-                .any(|a| a.profile == self.profile && a.faction == self.faction)
+            if !self.profile.is_empty()
+                && !CURATED_ARMOR
+                    .iter()
+                    .any(|a| a.profile == self.profile && a.faction == self.faction)
             {
                 match CURATED_ARMOR.iter().find(|a| a.profile == self.profile) {
                     Some(a) => self.faction = a.faction,
@@ -209,6 +204,20 @@ impl Setup {
                 }
             }
         }
+    }
+
+    pub fn missing(&self, need_target: bool) -> Vec<&'static str> {
+        let mut m = Vec::new();
+        if self.gun.weapon.is_empty() {
+            m.push("a weapon");
+        }
+        if self.gun.ammo.is_empty() {
+            m.push("ammo");
+        }
+        if need_target && !self.mutant && self.profile.is_empty() {
+            m.push("an armor");
+        }
+        m
     }
 
     pub fn conditions(&self) -> Conditions {
@@ -238,7 +247,7 @@ impl Setup {
     pub fn target_key(&self) -> String {
         if self.mutant {
             self.monster.clone()
-        } else if self.advanced {
+        } else if self.advanced || self.profile.is_empty() {
             self.profile.clone()
         } else {
             curated_armor_key(&self.profile, self.faction)
@@ -254,6 +263,8 @@ impl Setup {
                 Some((i, _)) => CURATED_MUTANTS[i].label.to_string(),
                 None => self.monster.clone(),
             }
+        } else if self.profile.is_empty() {
+            "no armor".to_string()
         } else {
             let label = CURATED_ARMOR
                 .iter()
@@ -445,7 +456,7 @@ pub fn from_hash(snap: &Snapshot, hash: &str) -> (Setup, View, Vec<Gun>) {
             "pin" => {
                 if let Some(mut g) = parse_gun(v) {
                     g.fix(snap);
-                    if pins.len() < MAX_PINS && !pins.contains(&g) {
+                    if g.complete() && pins.len() < MAX_PINS && !pins.contains(&g) {
                         pins.push(g);
                     }
                 }

@@ -185,16 +185,44 @@ fn App() -> impl IntoView {
                         .collect_view()}
                 </nav>
                 <ModeBox/>
-                {move || match view.get() {
+                {move || {
+                    let v = view.get();
+                    let missing = setup.with(|st| pins.with(|p| missing(st, v, p)));
+                    if missing.is_empty() {
+                        return match v {
                     View::Zones => view! { <views::Zones/> }.into_any(),
                     View::Compare => view! { <views::Compare/> }.into_any(),
                     View::Range => view! { <views::Range/> }.into_any(),
                     View::Matrix => view! { <views::Matrix/> }.into_any(),
                     View::Data => view! { <views::Data/> }.into_any(),
                     View::About => view! { <views::About/> }.into_any(),
+                        };
+                    }
+                    let list = match missing.as_slice() {
+                        [a] => a.to_string(),
+                        [a, b] => format!("{a} and {b}"),
+                        [rest @ .., last] => format!("{}, and {last}", rest.join(", ")),
+                        [] => String::new(),
+                    };
+                    view! {
+                        <div class="empty-state">
+                            <h2>"Nothing selected yet"</h2>
+                            <p>"Pick " {list} " in the setup panel to see results."</p>
+                        </div>
+                    }
+                    .into_any()
                 }}
             </main>
         </div>
+    }
+}
+
+fn missing(st: &Setup, v: View, pins: &[state::Gun]) -> Vec<&'static str> {
+    match v {
+        View::Zones | View::Range => st.missing(true),
+        View::Compare if !pins.is_empty() => st.missing(true),
+        View::Matrix => st.missing(false),
+        _ => Vec::new(),
     }
 }
 
@@ -313,38 +341,51 @@ fn SetupPanel() -> impl IntoView {
         })
     };
 
-    let weapons = Signal::derive(move || browse::items(s, Tab::Weapons));
+    let none = || Item {
+        key: String::new(),
+        label: "None".into(),
+        detail: String::new(),
+    };
+    let weapons = Signal::derive(move || {
+        let mut v = vec![none()];
+        v.extend(browse::items(s, Tab::Weapons));
+        v
+    });
     let weapon = Signal::derive(move || setup.with(|st| st.gun.weapon.clone()));
     let pick_weapon = Callback::new(move |k: String| upd(&|st| st.gun.weapon = k.clone()));
 
     let targets = Signal::derive(move || {
         let (mutant, advanced, faction) = setup.with(|st| (st.mutant, st.advanced, st.faction));
-        browse::matrix_targets(s, mutant, advanced, faction)
-            .into_iter()
-            .map(|(label, t)| match t {
-                TargetSpec::Stalker(st) => Item {
-                    key: if advanced {
-                        st.profile.clone()
-                    } else {
-                        state::curated_armor_key(&st.profile, st.faction)
-                    },
-                    label: if advanced {
-                        browse::armor_label(&st.profile)
-                    } else {
-                        label
-                    },
-                    detail: st.profile,
-                },
-                TargetSpec::Mutant(m) => Item {
-                    detail: s
-                        .monsters
-                        .get(&m.section)
-                        .map(|x| x.species.clone())
-                        .unwrap_or_default(),
-                    key: m.section,
-                    label,
-                },
-            })
+        let head = (!mutant).then(none);
+        head.into_iter()
+            .chain(
+                browse::matrix_targets(s, mutant, advanced, faction)
+                    .into_iter()
+                    .map(|(label, t)| match t {
+                        TargetSpec::Stalker(st) => Item {
+                            key: if advanced {
+                                st.profile.clone()
+                            } else {
+                                state::curated_armor_key(&st.profile, st.faction)
+                            },
+                            label: if advanced {
+                                browse::armor_label(&st.profile)
+                            } else {
+                                label
+                            },
+                            detail: st.profile,
+                        },
+                        TargetSpec::Mutant(m) => Item {
+                            detail: s
+                                .monsters
+                                .get(&m.section)
+                                .map(|x| x.species.clone())
+                                .unwrap_or_default(),
+                            key: m.section,
+                            label,
+                        },
+                    }),
+            )
             .collect::<Vec<_>>()
     });
     let target_key = Signal::derive(move || setup.with(|st| st.target_key()));
@@ -352,14 +393,18 @@ fn SetupPanel() -> impl IntoView {
 
     let ammo = move || {
         let st = setup.get();
-        browse::usable_ammo(s, &st.gun.weapon)
+        let opts = browse::usable_ammo(s, &st.gun.weapon)
             .into_iter()
             .map(|a| {
                 let sel = a == st.gun.ammo;
                 let label = browse::ammo_label(s, &a);
                 view! { <option value=a prop:selected=sel>{label}</option> }
             })
-            .collect_view()
+            .collect_view();
+        view! {
+            <option value="" prop:selected=st.gun.ammo.is_empty()>"None"</option>
+            {opts}
+        }
     };
 
     let silencer = move || {
@@ -539,7 +584,7 @@ fn SetupPanel() -> impl IntoView {
         <div class="row-btns">
             <button
                 class="btn"
-                prop:disabled=move || pinned() || full()
+                prop:disabled=move || pinned() || full() || setup.with(|st| !st.gun.complete())
                 on:click=move |_| {
                     let g = setup.with(|st| st.gun.clone());
                     pins.update(|p| {
