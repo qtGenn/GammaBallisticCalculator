@@ -116,8 +116,13 @@ pub fn sweep(s: &Snapshot, setup: &Setup, guns: &[Gun], key: &ZoneKey) -> (f64, 
 pub fn matrix(s: &Snapshot, setup: &Setup) -> Result<Vec<MatrixRow>, String> {
     let l = setup.gun.loadout();
     let r = Resolved::new(s, &l).map_err(|e| e.to_string())?;
+    let faction = if setup.advanced {
+        setup.faction
+    } else {
+        setup.chosen_faction()
+    };
     let rows: Vec<(String, TargetSpec)> =
-        browse::matrix_targets(s, setup.mutant, setup.advanced, setup.faction);
+        browse::matrix_targets(s, setup.mutant, setup.advanced, faction);
     catalog::matrix(s, &r, &setup.conditions(), rows, MAX_SHOTS).map_err(|e| e.to_string())
 }
 

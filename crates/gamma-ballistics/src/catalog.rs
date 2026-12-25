@@ -22,13 +22,18 @@ pub const CURATED_ARMOR: &[ArmorChoice] = &[
         faction: Faction::Other,
     },
     ArmorChoice {
-        label: "Trenchcoat, armored",
-        profile: "stalker_trenchcoat_armor",
+        label: "Military uniform",
+        profile: "stalker_army_uniform",
         faction: Faction::Other,
     },
     ArmorChoice {
-        label: "Military uniform",
-        profile: "stalker_army_uniform",
+        label: "Military uniform + hardhat",
+        profile: "stalker_army_uniform_2",
+        faction: Faction::Other,
+    },
+    ArmorChoice {
+        label: "Military uniform + helmet",
+        profile: "stalker_army_uniform_3",
         faction: Faction::Other,
     },
     ArmorChoice {
@@ -37,8 +42,23 @@ pub const CURATED_ARMOR: &[ArmorChoice] = &[
         faction: Faction::Other,
     },
     ArmorChoice {
+        label: "Sunrise + hardhat",
+        profile: "stalker_sunrise_2",
+        faction: Faction::Other,
+    },
+    ArmorChoice {
         label: "Sunrise + helmet",
         profile: "stalker_sunrise_3",
+        faction: Faction::Other,
+    },
+    ArmorChoice {
+        label: "Trenchcoat, armored",
+        profile: "stalker_trenchcoat_armor",
+        faction: Faction::Other,
+    },
+    ArmorChoice {
+        label: "SSP-99",
+        profile: "stalker_ssp",
         faction: Faction::Other,
     },
     ArmorChoice {
@@ -47,8 +67,28 @@ pub const CURATED_ARMOR: &[ArmorChoice] = &[
         faction: Faction::Other,
     },
     ArmorChoice {
+        label: "LCS + hardhat",
+        profile: "stalker_lcs_2",
+        faction: Faction::Other,
+    },
+    ArmorChoice {
+        label: "LCS + helmet",
+        profile: "stalker_lcs_3",
+        faction: Faction::Other,
+    },
+    ArmorChoice {
         label: "PS5",
         profile: "stalker_ps5",
+        faction: Faction::Other,
+    },
+    ArmorChoice {
+        label: "PS5 + hardhat",
+        profile: "stalker_ps5_2",
+        faction: Faction::Other,
+    },
+    ArmorChoice {
+        label: "PS5 + helmet",
+        profile: "stalker_ps5_3",
         faction: Faction::Other,
     },
     ArmorChoice {
@@ -57,14 +97,19 @@ pub const CURATED_ARMOR: &[ArmorChoice] = &[
         faction: Faction::Other,
     },
     ArmorChoice {
-        label: "SEVA",
-        profile: "stalker_seva",
+        label: "STS + hardhat",
+        profile: "stalker_sts_2",
         faction: Faction::Other,
     },
     ArmorChoice {
-        label: "Monolith",
-        profile: "stalker_monolith_1",
-        faction: Faction::Monolith,
+        label: "STS + helmet",
+        profile: "stalker_sts_3",
+        faction: Faction::Other,
+    },
+    ArmorChoice {
+        label: "SEVA",
+        profile: "stalker_seva",
+        faction: Faction::Other,
     },
     ArmorChoice {
         label: "Berill",
@@ -82,8 +127,23 @@ pub const CURATED_ARMOR: &[ArmorChoice] = &[
         faction: Faction::Other,
     },
     ArmorChoice {
+        label: "IBAz suit",
+        profile: "stalker_assault_vest",
+        faction: Faction::Other,
+    },
+    ArmorChoice {
+        label: "IBAz suit + helmet",
+        profile: "stalker_assault_vest_3",
+        faction: Faction::Other,
+    },
+    ArmorChoice {
         label: "Skat-9",
         profile: "stalker_skat",
+        faction: Faction::Other,
+    },
+    ArmorChoice {
+        label: "Skat-9 + hardhat",
+        profile: "stalker_skat_2",
         faction: Faction::Other,
     },
     ArmorChoice {
@@ -104,6 +164,41 @@ pub const CURATED_ARMOR: &[ArmorChoice] = &[
     ArmorChoice {
         label: "Nosorog",
         profile: "stalker_exo_n",
+        faction: Faction::Other,
+    },
+    ArmorChoice {
+        label: "Overcoat",
+        profile: "stalker_bandit_3",
+        faction: Faction::Other,
+    },
+    ArmorChoice {
+        label: "CS-1 Body Armor",
+        profile: "stalker_nebo_1",
+        faction: Faction::Other,
+    },
+    ArmorChoice {
+        label: "Load-bearing 'Sunset' Tactical Suit",
+        profile: "stalker_nbc",
+        faction: Faction::Other,
+    },
+    ArmorChoice {
+        label: "Wind of Freedom",
+        profile: "stalker_sts",
+        faction: Faction::Other,
+    },
+    ArmorChoice {
+        label: "Looted SEVA Suit",
+        profile: "stalker_neutral_nauchniy",
+        faction: Faction::Other,
+    },
+    ArmorChoice {
+        label: "\"Sunrise\" Exoskeleton",
+        profile: "stalker_proto_1",
+        faction: Faction::Other,
+    },
+    ArmorChoice {
+        label: "Skat-9 Exoskeleton",
+        profile: "stalker_proto_3",
         faction: Faction::Other,
     },
     ArmorChoice {

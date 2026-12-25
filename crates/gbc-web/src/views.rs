@@ -30,6 +30,9 @@ fn head(title: AnyView, st: &Setup) -> impl IntoView {
     if st.gun.silencer.is_some() {
         sub.push("silenced".into());
     }
+    if st.gun.converted {
+        sub.push("caliber conversion".into());
+    }
     view! {
         <div class="head">
             <h2>{title}</h2>
@@ -1109,28 +1112,11 @@ pub fn Data() -> impl IntoView {
         let Some(k) = key() else { return };
         setup.update(|st| {
             match tab.get_untracked() {
-                Tab::Weapons => st.gun.weapon = k.clone(),
-                Tab::Ammo => {
-                    if !browse::usable_ammo(s, &st.gun.weapon).contains(&k) {
-                        if let Some((w, _)) = browse::weapon_list(s)
-                            .into_iter()
-                            .find(|(w, _)| browse::usable_ammo(s, w).contains(&k))
-                        {
-                            st.gun.weapon = w;
-                        }
-                    }
-                    st.gun.ammo = k.clone();
-                }
+                Tab::Weapons => st.gun.pick_weapon(s, &k),
+                Tab::Ammo => st.gun.pick_ammo(s, &k),
                 Tab::Armor => {
                     st.mutant = false;
-                    st.profile = k.clone();
-                    match gamma_ballistics::catalog::CURATED_ARMOR
-                        .iter()
-                        .find(|a| a.profile == k)
-                    {
-                        Some(a) => st.faction = a.faction,
-                        None => st.advanced = true,
-                    }
+                    st.pick_target(&k);
                 }
                 Tab::Monsters => {
                     st.mutant = true;
@@ -1254,6 +1240,7 @@ pub fn About() -> impl IntoView {
                 <li>"Distance: GBO's damage falloff and the bullet's maximum range."</li>
                 <li>"Armor wear from hit to hit, and all three outcomes: pierce, break through, and blocked (concussion damage)."</li>
                 <li>"Buckshot pellets, silencers and their condition, barrel condition (below 75% GBO lowers AP and damage), faction bonuses, gameplay difficulty."</li>
+                <li>"Caliber conversions, with the bullet speed, range, spread, hit power and silencer changes that come with the same upgrade. GBO ignores the hit power change against stalkers."</li>
                 <li>"GBO's leg AP bonus, which switches off after any sniper hit until you load a save."</li>
             </ul>
             <h3>"Realistic mode"</h3>
@@ -1269,7 +1256,7 @@ pub fn About() -> impl IntoView {
             </ul>
             <h3>"Not modelled"</h3>
             <ul>
-                <li>"Weapon upgrades, artefacts, jamming and full-auto fire."</li>
+                <li>"Other weapon upgrades, weapon kits, artefacts, jamming and full-auto fire."</li>
                 <li>"Wounded or surrendering NPCs, which GBO kills on the next hit."</li>
                 <li>"Recoil between shots, moving or crouching targets, and barrel wear's effect on spread (0.1% at worst in GAMMA)."</li>
             </ul>

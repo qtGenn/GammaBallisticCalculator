@@ -123,6 +123,42 @@ pub struct Weapon {
     pub silencer_status: i32,
     pub silencer_names: Vec<String>,
     pub pdm: BTreeMap<String, f64>,
+    #[serde(default)]
+    pub kind: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub conversions: Vec<Conversion>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Conversion {
+    pub ammo_class: Vec<String>,
+    pub hit_power: Vec<f64>,
+    pub bullet_speed: f64,
+    pub fire_distance: f64,
+    pub fire_dispersion_base: f64,
+    pub silencer_status: i32,
+    pub silencer_names: Vec<String>,
+}
+
+impl Weapon {
+    pub fn conversion_for(&self, ammo: &str) -> Option<&Conversion> {
+        self.conversions
+            .iter()
+            .find(|c| c.ammo_class.iter().any(|a| a == ammo))
+    }
+
+    pub fn converted(&self, c: &Conversion) -> Weapon {
+        Weapon {
+            ammo_class: c.ammo_class.clone(),
+            hit_power: c.hit_power.clone(),
+            bullet_speed: c.bullet_speed,
+            fire_distance: c.fire_distance,
+            fire_dispersion_base: c.fire_dispersion_base,
+            silencer_status: c.silencer_status,
+            silencer_names: c.silencer_names.clone(),
+            ..self.clone()
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -141,6 +177,10 @@ pub struct ArmorProfile {
     pub head_profile: String,
     pub npc_visuals: u32,
     pub sample_visual: Option<String>,
+    #[serde(default)]
+    pub npcs: u32,
+    #[serde(default)]
+    pub suits: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

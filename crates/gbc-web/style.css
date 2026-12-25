@@ -161,6 +161,15 @@ select:focus, input:focus, button:focus-visible { outline: 1px solid var(--blue)
   text-align: left; cursor: pointer;
 }
 .picker-btn span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picker-clear {
+  position: absolute; right: 24px; top: 1px; bottom: 1px;
+  width: 26px; padding: 0;
+  background: none; border: 0;
+  color: var(--faint); font-size: 17px; line-height: 1;
+  cursor: pointer;
+}
+.picker-clear:hover { color: var(--text); }
+.picker-btn:has(+ .picker-clear) span:first-child { margin-right: 26px; }
 .caret { color: var(--faint); }
 .picker-backdrop { position: fixed; inset: 0; z-index: 10; }
 .picker-pop {
@@ -180,6 +189,15 @@ select:focus, input:focus, button:focus-visible { outline: 1px solid var(--blue)
 .picker-pop li small, .data li small { color: var(--faint); font-family: var(--mono); font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .picker-pop li:hover, .data li:hover { background: var(--zebra); }
 .picker-pop li.sel, .data li.sel { background: rgba(51, 140, 237, .16); }
+.picker-pop li.group {
+  position: sticky; top: 0;
+  margin-top: 6px; padding: 6px 8px 4px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  color: var(--dim); font-size: 12px; font-weight: 600;
+  cursor: default;
+}
 .picker-pop li.empty { color: var(--faint); cursor: default; }
 
 .content { padding: 0 28px 32px; min-width: 0; }

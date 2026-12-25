@@ -1,5 +1,6 @@
 use crate::Error;
 use gamma_data::{Ammo, Snapshot, Weapon};
+use std::borrow::Cow;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Silencer {
@@ -13,6 +14,7 @@ pub struct Loadout {
     pub ammo: String,
     pub barrel: f64,
     pub silencer: Option<Silencer>,
+    pub converted: bool,
 }
 
 impl Loadout {
@@ -22,6 +24,7 @@ impl Loadout {
             ammo: ammo.into(),
             barrel: 1.0,
             silencer: None,
+            converted: false,
         }
     }
 }
@@ -30,7 +33,7 @@ impl Loadout {
 pub struct Resolved<'a> {
     pub section: &'a str,
     pub parent: &'a str,
-    pub weapon: &'a Weapon,
+    pub weapon: Cow<'a, Weapon>,
     pub ammo: &'a Ammo,
     pub ammo_section: &'a str,
     pub hit_power_base: f64,
@@ -46,7 +49,7 @@ pub struct Resolved<'a> {
 
 impl<'a> Resolved<'a> {
     pub fn new(s: &'a Snapshot, l: &'a Loadout) -> Result<Resolved<'a>, Error> {
-        let (stats_key, weapon) = match s.weapons.get_key_value(&l.weapon) {
+        let (stats_key, stock) = match s.weapons.get_key_value(&l.weapon) {
             Some((k, w)) => (k.as_str(), w),
             None => {
                 let p = s
@@ -63,14 +66,19 @@ impl<'a> Resolved<'a> {
         let parent = if stats_key != l.weapon {
             stats_key
         } else {
-            weapon.parent_section.as_deref().unwrap_or(stats_key)
+            stock.parent_section.as_deref().unwrap_or(stats_key)
         };
         let (ammo_section, ammo) = s
             .ammo
             .get_key_value(&l.ammo)
             .ok_or_else(|| Error::UnknownAmmo(l.ammo.clone()))?;
 
-        let mut hit_power_base = weapon.hit_power.first().copied().unwrap_or(0.0);
+        let weapon = match stock.conversion_for(&l.ammo) {
+            Some(c) if l.converted => Cow::Owned(stock.converted(c)),
+            _ => Cow::Borrowed(stock),
+        };
+
+        let mut hit_power_base = stock.hit_power.first().copied().unwrap_or(0.0);
         if l.weapon.contains("wpn_toz106") {
             hit_power_base = 0.8;
         }
@@ -89,7 +97,6 @@ impl<'a> Resolved<'a> {
         Ok(Resolved {
             section: l.weapon.as_str(),
             parent,
-            weapon,
             ammo,
             ammo_section,
             hit_power_base,
@@ -101,6 +108,7 @@ impl<'a> Resolved<'a> {
             sniper: s.gbo.snipers.iter().any(|w| w == parent),
             attached_silencer,
             barrel: l.barrel.clamp(0.0, 1.0),
+            weapon,
         })
     }
 

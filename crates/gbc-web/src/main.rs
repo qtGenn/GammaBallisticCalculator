@@ -3,7 +3,7 @@ mod chart;
 mod state;
 mod views;
 
-use gamma_ballistics::browse::{self, Item, Tab};
+use gamma_ballistics::browse::{self, Item};
 use gamma_ballistics::catalog::{TargetSpec, Variant, CURATED_MUTANTS, DIFFICULTIES, MAX_DISTANCE};
 use gamma_ballistics::realistic::{aim_labels, Realistic, Stance};
 use gamma_ballistics::Faction;
@@ -246,9 +246,6 @@ pub fn Picker(
     let shown = Memo::new(move |_| {
         let q = query.get();
         browse::filter(items.get(), &q)
-            .into_iter()
-            .take(120)
-            .collect::<Vec<_>>()
     });
     let input = NodeRef::<leptos::html::Input>::new();
     Effect::new(move |_| {
@@ -274,6 +271,11 @@ pub fn Picker(
                 <span>{label}</span>
                 <span class="caret">"▾"</span>
             </button>
+            <Show when=move || current.with(|c| !c.is_empty())>
+                <button class="picker-clear" title="Clear" on:click=move |_| pick(String::new())>
+                    "×"
+                </button>
+            </Show>
             <Show when=move || open.get()>
                 <div class="picker-backdrop" on:click=move |_| open.set(false)></div>
                 <div class="picker-pop">
@@ -299,12 +301,16 @@ pub fn Picker(
                             if list.is_empty() {
                                 return view! { <li class="empty">"No matches"</li> }.into_any();
                             }
+                            let mut last = None;
                             list.into_iter()
                                 .map(|it| {
+                                    let head = (it.group != last).then_some(it.group).flatten();
+                                    last = it.group;
                                     let k = it.key.clone();
                                     let sel = it.key == c;
                                     let detail = if it.detail == it.label { String::new() } else { it.detail };
                                     view! {
+                                        {head.map(|g| view! { <li class="group">{g}</li> })}
                                         <li class:sel=sel on:click=move |_| pick(k.clone())>
                                             <span>{it.label}</span>
                                             <small>{detail}</small>
@@ -345,37 +351,35 @@ fn SetupPanel() -> impl IntoView {
         key: String::new(),
         label: "None".into(),
         detail: String::new(),
+        group: None,
+        also: Vec::new(),
     };
     let weapons = Signal::derive(move || {
         let mut v = vec![none()];
-        v.extend(browse::items(s, Tab::Weapons));
+        let ammo = setup.with(|st| (!st.gun.ammo.is_empty()).then(|| st.gun.ammo.clone()));
+        let converted = setup.with(|st| st.gun.converted);
+        v.extend(browse::weapon_items(s, ammo.as_deref(), converted));
         v
     });
+    let ammos = Signal::derive(move || {
+        let mut v = vec![none()];
+        v.extend(setup.with(|st| browse::ammo_items(s, &st.gun.weapon, st.gun.converted)));
+        v
+    });
+    let ammo_key = Signal::derive(move || setup.with(|st| st.gun.ammo.clone()));
+    let pick_ammo = Callback::new(move |k: String| upd(&|st| st.gun.pick_ammo(s, &k)));
     let weapon = Signal::derive(move || setup.with(|st| st.gun.weapon.clone()));
-    let pick_weapon = Callback::new(move |k: String| upd(&|st| st.gun.weapon = k.clone()));
+    let pick_weapon = Callback::new(move |k: String| upd(&|st| st.gun.pick_weapon(s, &k)));
 
     let targets = Signal::derive(move || {
-        let (mutant, advanced, faction) = setup.with(|st| (st.mutant, st.advanced, st.faction));
-        let head = (!mutant).then(none);
-        head.into_iter()
-            .chain(
-                browse::matrix_targets(s, mutant, advanced, faction)
+        let (mutant, advanced) = setup.with(|st| (st.mutant, st.advanced));
+        let mut v = vec![none()];
+        if mutant {
+            v.extend(
+                browse::matrix_targets(s, true, advanced, Faction::Other)
                     .into_iter()
-                    .map(|(label, t)| match t {
-                        TargetSpec::Stalker(st) => Item {
-                            key: if advanced {
-                                st.profile.clone()
-                            } else {
-                                state::curated_armor_key(&st.profile, st.faction)
-                            },
-                            label: if advanced {
-                                browse::armor_label(&st.profile)
-                            } else {
-                                label
-                            },
-                            detail: st.profile,
-                        },
-                        TargetSpec::Mutant(m) => Item {
+                    .filter_map(|(label, t)| match t {
+                        TargetSpec::Mutant(m) => Some(Item {
                             detail: s
                                 .monsters
                                 .get(&m.section)
@@ -383,33 +387,23 @@ fn SetupPanel() -> impl IntoView {
                                 .unwrap_or_default(),
                             key: m.section,
                             label,
-                        },
+                            group: None,
+                            also: Vec::new(),
+                        }),
+                        TargetSpec::Stalker(_) => None,
                     }),
-            )
-            .collect::<Vec<_>>()
+            );
+        } else {
+            v.extend(browse::armor_items(s, advanced));
+        }
+        v
     });
     let target_key = Signal::derive(move || setup.with(|st| st.target_key()));
     let pick_target = Callback::new(move |k: String| upd(&|st| st.pick_target(&k)));
 
-    let ammo = move || {
-        let st = setup.get();
-        let opts = browse::usable_ammo(s, &st.gun.weapon)
-            .into_iter()
-            .map(|a| {
-                let sel = a == st.gun.ammo;
-                let label = browse::ammo_label(s, &a);
-                view! { <option value=a prop:selected=sel>{label}</option> }
-            })
-            .collect_view();
-        view! {
-            <option value="" prop:selected=st.gun.ammo.is_empty()>"None"</option>
-            {opts}
-        }
-    };
-
     let silencer = move || {
         let st = setup.get();
-        let opts = browse::silencer_options(s, &st.gun.weapon);
+        let opts = browse::silencer_options(s, &st.gun.weapon, &st.gun.ammo, st.gun.converted);
         if opts.is_empty() {
             let text = browse::silencer_label(s, &st.gun.weapon, None);
             return view! { <div class="static">{text}</div> }.into_any();
@@ -484,7 +478,7 @@ fn SetupPanel() -> impl IntoView {
 
     let faction = move || {
         let st = setup.get();
-        (!st.mutant && st.advanced).then(|| {
+        (!st.mutant).then(|| {
             let opts = Faction::ALL
                 .iter()
                 .map(|f| {
@@ -494,7 +488,7 @@ fn SetupPanel() -> impl IntoView {
                 .collect_view();
             field(
                 "Faction",
-                Some("GBO gives some factions extra armor or damage resistance"),
+                Some("GBO makes some factions tougher or weaker. Other covers every faction without a modifier."),
                 view! {
                     <select on:change=move |ev| {
                         let v = event_target_value(&ev);
@@ -526,6 +520,26 @@ fn SetupPanel() -> impl IntoView {
         })
     };
 
+    let convertible =
+        Memo::new(move |_| setup.with(|st| browse::convertible(s, &st.gun.weapon, &st.gun.ammo)));
+    let conversion = move || {
+        convertible.get().then(|| {
+            view! {
+                <label class="check" title="A technician can rechamber this gun in the game">
+                    <input
+                        type="checkbox"
+                        prop:checked=move || setup.with(|st| st.gun.converted)
+                        on:change=move |ev| {
+                            let v = event_target_checked(&ev);
+                            upd(&|st| st.gun.set_converted(s, v))
+                        }
+                    />
+                    "Caliber Conversion"
+                </label>
+            }
+        })
+    };
+
     let pinned = move || setup.with(|st| pins.with(|p| p.contains(&st.gun)));
     let full = move || pins.with(|p| p.len() >= MAX_PINS);
 
@@ -551,6 +565,8 @@ fn SetupPanel() -> impl IntoView {
             },
         )}
         {field("Weapon", None, view! { <Picker items=weapons current=weapon on_pick=pick_weapon/> })}
+        {field("Ammo", None, view! { <Picker items=ammos current=ammo_key on_pick=pick_ammo/> })}
+        {conversion}
         {field(
             "Barrel condition",
             Some("Below 75% condition GBO lowers both AP and damage"),
@@ -568,16 +584,6 @@ fn SetupPanel() -> impl IntoView {
                     />
                     <span class="val">{move || format!("{:.0}%", setup.with(|st| st.gun.barrel) * 100.0)}</span>
                 </div>
-            },
-        )}
-        {field(
-            "Ammo",
-            None,
-            view! {
-                <select on:change=move |ev| {
-                    let v = event_target_value(&ev);
-                    upd(&|st| st.gun.ammo = v.clone())
-                }>{ammo}</select>
             },
         )}
         {field("Silencer", None, silencer)}
@@ -662,7 +668,7 @@ fn SetupPanel() -> impl IntoView {
                 </div>
             },
         )}
-        <label class="check" title="Every armor profile and mutant section, faction choice, mutant variants and the leg bonus switch">
+        <label class="check" title="Every armor profile and mutant section, mutant variants and the leg bonus switch">
             <input
                 type="checkbox"
                 prop:checked=move || setup.with(|st| st.advanced)

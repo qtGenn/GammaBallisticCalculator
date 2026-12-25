@@ -62,7 +62,7 @@ pub fn aim_labels(mutant: bool) -> Vec<&'static str> {
 
 pub fn dispersion(s: &Snapshot, r: &Resolved, stance: Stance) -> f64 {
     let a = &s.constants.actor;
-    let w = r.weapon;
+    let w = &r.weapon;
     let pdm = |k: &str| w.pdm.get(k).copied().unwrap_or(1.0);
     let sil = r
         .attached_silencer

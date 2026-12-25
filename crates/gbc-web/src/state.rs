@@ -58,12 +58,14 @@ pub struct Gun {
     pub barrel: f64,
     pub silencer: Option<String>,
     pub silencer_condition: f64,
+    pub converted: bool,
 }
 
 impl Gun {
     pub fn loadout(&self) -> Loadout {
         let mut l = Loadout::new(&self.weapon, &self.ammo);
         l.barrel = self.barrel;
+        l.converted = self.converted;
         l.silencer = self.silencer.as_ref().map(|s| Silencer {
             section: s.clone(),
             condition: self.silencer_condition,
@@ -93,16 +95,59 @@ impl Gun {
         if !s.weapons.contains_key(&self.weapon) {
             self.weapon.clear();
         }
-        if !self.ammo.is_empty() && !browse::usable_ammo(s, &self.weapon).contains(&self.ammo) {
+        self.converted &= browse::convertible(s, &self.weapon, &self.ammo);
+        let fits = if self.weapon.is_empty() {
+            s.ammo.contains_key(&self.ammo)
+        } else {
+            self.takes(s, self.converted)
+        };
+        if !fits {
             self.ammo.clear();
         }
         if let Some(sil) = &self.silencer {
-            if !browse::silencer_options(s, &self.weapon).contains(sil) {
+            let opts = browse::silencer_options(s, &self.weapon, &self.ammo, self.converted);
+            if !opts.contains(sil) {
                 self.silencer = None;
             }
         }
         self.barrel = clamp(self.barrel, 0.0, 1.0);
         self.silencer_condition = clamp(self.silencer_condition, 0.0, 1.0);
+    }
+
+    fn takes(&self, s: &Snapshot, converted: bool) -> bool {
+        browse::usable_ammo(s, &self.weapon, converted).contains(&self.ammo)
+    }
+
+    fn match_conversion(&mut self, s: &Snapshot) {
+        self.converted = !self.takes(s, false) && self.takes(s, true);
+    }
+
+    pub fn pick_weapon(&mut self, s: &Snapshot, weapon: &str) {
+        self.weapon = weapon.into();
+        if self.converted && !weapon.is_empty() {
+            self.match_conversion(s);
+        }
+    }
+
+    pub fn pick_ammo(&mut self, s: &Snapshot, ammo: &str) {
+        self.ammo = ammo.into();
+        if ammo.is_empty() || self.weapon.is_empty() || self.takes(s, self.converted) {
+            return;
+        }
+        self.match_conversion(s);
+        if !self.takes(s, self.converted) {
+            self.weapon.clear();
+        }
+    }
+
+    pub fn set_converted(&mut self, s: &Snapshot, on: bool) {
+        self.converted = on;
+        if !self.weapon.is_empty() && !self.ammo.is_empty() && !self.takes(s, on) {
+            self.ammo = browse::usable_ammo(s, &self.weapon, on)
+                .into_iter()
+                .next()
+                .unwrap_or_default();
+        }
     }
 }
 
@@ -134,11 +179,6 @@ fn clamp(v: f64, lo: f64, hi: f64) -> f64 {
 
 impl Setup {
     pub fn new(s: &Snapshot) -> Setup {
-        let monster = CURATED_MUTANTS
-            .iter()
-            .find(|m| m.label == "Bloodsucker")
-            .and_then(|m| m.section(Variant::Normal))
-            .unwrap_or_default();
         let c = Conditions::default();
         let mut setup = Setup {
             gun: Gun {
@@ -147,12 +187,13 @@ impl Setup {
                 barrel: 1.0,
                 silencer: None,
                 silencer_condition: 1.0,
+                converted: false,
             },
             distance: 15.0,
             mutant: false,
             profile: String::new(),
             faction: Faction::Other,
-            monster: monster.into(),
+            monster: String::new(),
             difficulty: c.difficulty,
             advanced: false,
             leg_meta: c.leg_meta,
@@ -169,14 +210,9 @@ impl Setup {
         self.distance = clamp(self.distance, 0.0, gamma_ballistics::catalog::MAX_DISTANCE);
         if !s.armor_profiles.contains_key(&self.profile) {
             self.profile.clear();
-            self.faction = Faction::Other;
         }
         if !s.monsters.contains_key(&self.monster) {
-            self.monster = CURATED_MUTANTS
-                .iter()
-                .find_map(|m| m.section(Variant::Normal))
-                .unwrap_or_default()
-                .into();
+            self.monster.clear();
         }
         if !aim_labels(self.mutant).contains(&self.aim.as_str()) {
             self.aim = DEFAULT_AIM.into();
@@ -193,15 +229,9 @@ impl Setup {
                     }
                 }
             }
-            if !self.profile.is_empty()
-                && !CURATED_ARMOR
-                    .iter()
-                    .any(|a| a.profile == self.profile && a.faction == self.faction)
+            if !self.profile.is_empty() && !CURATED_ARMOR.iter().any(|a| a.profile == self.profile)
             {
-                match CURATED_ARMOR.iter().find(|a| a.profile == self.profile) {
-                    Some(a) => self.faction = a.faction,
-                    None => self.advanced = true,
-                }
+                self.advanced = true;
             }
         }
     }
@@ -216,6 +246,9 @@ impl Setup {
         }
         if need_target && !self.mutant && self.profile.is_empty() {
             m.push("an armor");
+        }
+        if need_target && self.mutant && self.monster.is_empty() {
+            m.push("a mutant");
         }
         m
     }
@@ -247,15 +280,15 @@ impl Setup {
     pub fn target_key(&self) -> String {
         if self.mutant {
             self.monster.clone()
-        } else if self.advanced || self.profile.is_empty() {
-            self.profile.clone()
         } else {
-            curated_armor_key(&self.profile, self.faction)
+            self.profile.clone()
         }
     }
 
     pub fn target_label(&self) -> String {
-        if self.mutant {
+        if self.mutant && self.monster.is_empty() {
+            "no mutant".to_string()
+        } else if self.mutant {
             match browse::curated_mutant(&self.monster) {
                 Some((i, v)) if v != Variant::Normal => {
                     format!("{} ({})", CURATED_MUTANTS[i].label, v.label())
@@ -268,8 +301,7 @@ impl Setup {
         } else {
             let label = CURATED_ARMOR
                 .iter()
-                .find(|a| a.profile == self.profile && a.faction == self.faction)
-                .or_else(|| CURATED_ARMOR.iter().find(|a| a.profile == self.profile))
+                .find(|a| a.profile == self.profile)
                 .map(|a| a.label.to_string())
                 .unwrap_or_else(|| self.profile.clone());
             if self.faction == Faction::Other {
@@ -283,14 +315,22 @@ impl Setup {
     pub fn pick_target(&mut self, key: &str) {
         if self.mutant {
             self.monster = key.into();
-        } else if let Some(a) = CURATED_ARMOR
-            .iter()
-            .find(|a| curated_armor_key(a.profile, a.faction) == key)
-        {
-            self.profile = a.profile.into();
-            self.faction = a.faction;
         } else {
+            let own = browse::armor_faction(key);
+            if own != Faction::Other {
+                self.faction = own;
+            } else {
+                self.faction = self.chosen_faction();
+            }
             self.profile = key.into();
+        }
+    }
+
+    pub fn chosen_faction(&self) -> Faction {
+        if self.faction == browse::armor_faction(&self.profile) {
+            Faction::Other
+        } else {
+            self.faction
         }
     }
 
@@ -307,10 +347,6 @@ impl Setup {
             }
         }
     }
-}
-
-pub fn curated_armor_key(profile: &str, faction: Faction) -> String {
-    format!("{profile}@{}", faction.key())
 }
 
 fn enc(s: &str) -> String {
@@ -371,6 +407,7 @@ fn parse_gun(v: &str) -> Option<Gun> {
         barrel: num(2).unwrap_or(1.0),
         silencer: p.get(3).cloned().filter(|x| !x.is_empty()),
         silencer_condition: num(4).unwrap_or(1.0),
+        converted: false,
     })
 }
 
@@ -384,7 +421,10 @@ pub fn to_hash(s: &Setup, view: View, pins: &[Gun]) -> String {
             format!("t={}", enc(&s.profile))
         },
     ];
-    if !s.mutant && s.faction != Faction::Other {
+    if s.gun.converted && !s.gun.complete() {
+        q.push("cc=1".into());
+    }
+    if !s.mutant && s.faction != browse::armor_faction(&s.profile) {
         q.push(format!("f={}", s.faction.key()));
     }
     if s.difficulty != Conditions::default().difficulty {
@@ -427,10 +467,12 @@ pub fn from_hash(snap: &Snapshot, hash: &str) -> (Setup, View, Vec<Gun>) {
         };
         match k {
             "g" => {
-                if let Some(g) = parse_gun(v) {
+                if let Some(mut g) = parse_gun(v) {
+                    g.match_conversion(snap);
                     s.gun = g;
                 }
             }
+            "cc" => s.gun.converted = v == "1",
             "d" => s.distance = v.parse().unwrap_or(s.distance),
             "t" => {
                 s.mutant = false;
@@ -455,6 +497,7 @@ pub fn from_hash(snap: &Snapshot, hash: &str) -> (Setup, View, Vec<Gun>) {
             }
             "pin" => {
                 if let Some(mut g) = parse_gun(v) {
+                    g.match_conversion(snap);
                     g.fix(snap);
                     if g.complete() && pins.len() < MAX_PINS && !pins.contains(&g) {
                         pins.push(g);
@@ -472,14 +515,7 @@ pub fn from_hash(snap: &Snapshot, hash: &str) -> (Setup, View, Vec<Gun>) {
         }
     }
     if !s.mutant {
-        s.faction = faction
-            .or_else(|| {
-                CURATED_ARMOR
-                    .iter()
-                    .find(|a| a.profile == s.profile)
-                    .map(|a| a.faction)
-            })
-            .unwrap_or(Faction::Other);
+        s.faction = faction.unwrap_or_else(|| browse::armor_faction(&s.profile));
     }
     s.fix(snap);
     (s, view, pins)
